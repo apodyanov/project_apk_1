@@ -1,7 +1,7 @@
 [project]
 name = "apk-1"
 version = "0.1.0"
-description = ""
+description = "Transaction analysis application"
 authors = [
     {name = "Andrey Podianov",email = "podyanov82@gmail.com"}
 ]
@@ -21,6 +21,9 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.poetry.dependencies]
 pandas = "^2.0.0"
+openpyxl = "^3.1.0"
+requests = "^2.31.0"
+python-dotenv = "^1.0.0"
 
 
 [tool.poetry.group.lint.dependencies]
