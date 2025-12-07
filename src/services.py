@@ -43,7 +43,9 @@ class DataService:
         except Exception as e:
             raise ValueError(f"Ошибка чтения Excel файла {self.excel_path}: {e}")
 
-    def filter_data_by_month(self, df: pd.DataFrame, target_date: datetime) -> pd.DataFrame:
+
+    @staticmethod
+    def filter_data_by_month(df: pd.DataFrame, target_date: datetime) -> pd.DataFrame:
         """Фильтрует данные по месяцу"""
         if df.empty or 'Дата операции' not in df.columns:
             return pd.DataFrame()
@@ -59,7 +61,9 @@ class DataService:
 
         return df.loc[mask].copy()
 
-    def calculate_card_statistics(self, df: pd.DataFrame) -> List[Dict]:
+
+    @staticmethod
+    def calculate_card_statistics(df: pd.DataFrame) -> List[Dict]:
         """Рассчитывает статистику по картам"""
         if df.empty or 'Номер карты' not in df.columns or 'Сумма операции' not in df.columns:
             return []
@@ -92,7 +96,9 @@ class DataService:
 
         return stats
 
-    def get_top_transactions(self, df: pd.DataFrame, n: int = 5) -> List[Dict]:
+
+    @staticmethod
+    def get_top_transactions(df: pd.DataFrame, n: int = 5) -> List[Dict]:
         """Возвращает топ-N транзакций по абсолютной сумме"""
         if df.empty or 'Сумма операции' not in df.columns:
             return []
@@ -114,6 +120,7 @@ class DataService:
             })
 
         return transactions
+
 
     def get_currency_rates(self) -> List[Dict]:
         """Получает курсы валют из внешнего API"""
@@ -153,6 +160,7 @@ class DataService:
 
         return rates
 
+
     def get_stock_prices(self) -> List[Dict]:
         """Получает цены акций из внешнего API"""
         stocks = self.settings.get('user_stocks', [])
@@ -170,17 +178,34 @@ class DataService:
                         "symbol": stock,
                         "apikey": api_key
                     }
+
                     response = requests.get(url, params=params, timeout=10)
+                    response.raise_for_status()  # Проверяем HTTP ошибки
+
                     data = response.json()
                     quote = data.get("Global Quote", {})
                     price_str = quote.get("05. price", "0.0")
+
+                    if price_str == "0.0" and "Note" in data:
+                        # Превышен лимит API
+                        raise requests.exceptions.HTTPError("API limit exceeded")
+
                     price = round(float(price_str), 2)
+
                 else:
                     # Yahoo Finance
                     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{stock}"
                     headers = {"User-Agent": "Mozilla/5.0"}
+
                     response = requests.get(url, headers=headers, timeout=5)
+                    response.raise_for_status()
+
                     data = response.json()
+
+                    # Проверяем структуру ответа
+                    if "chart" not in data or "result" not in data["chart"]:
+                        raise ValueError("Invalid response structure from Yahoo Finance")
+
                     price = round(data["chart"]["result"][0]["meta"]["regularMarketPrice"], 2)
 
                 prices.append({
@@ -188,8 +213,37 @@ class DataService:
                     "price": price
                 })
 
-            except Exception:
-                # Мок-данные
+            except requests.exceptions.Timeout:
+                print(f"⚠️ Таймаут при получении цены акции {stock}")
+                prices.append({
+                    "stock": stock,
+                    "price": self._get_mock_stock_price(stock)
+                })
+
+            except requests.exceptions.ConnectionError:
+                print(f"⚠️ Ошибка соединения для акции {stock}")
+                prices.append({
+                    "stock": stock,
+                    "price": self._get_mock_stock_price(stock)
+                })
+
+            except requests.exceptions.HTTPError as e:
+                print(f"⚠️ HTTP ошибка для акции {stock}: {e}")
+                prices.append({
+                    "stock": stock,
+                    "price": self._get_mock_stock_price(stock)
+                })
+
+            except (KeyError, ValueError, IndexError) as e:
+                print(f"⚠️ Ошибка данных для акции {stock}: {e}")
+                prices.append({
+                    "stock": stock,
+                    "price": self._get_mock_stock_price(stock)
+                })
+
+            except Exception as e:
+                # Для действительно неожиданных ошибок
+                print(f"⚠️ Неожиданная ошибка для акции {stock}: {e}")
                 prices.append({
                     "stock": stock,
                     "price": self._get_mock_stock_price(stock)
@@ -197,7 +251,9 @@ class DataService:
 
         return prices
 
-    def _get_mock_stock_price(self, stock: str) -> float:
+
+    @staticmethod
+    def _get_mock_stock_price(stock: str) -> float:
         """Мок-данные для акций"""
         mock_prices = {
             "AAPL": 150.12,
