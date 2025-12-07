@@ -1,0 +1,96 @@
+import sys
+from src.views import get_main_data
+import json
+
+
+def print_summary(result: dict):
+    """Выводит сводку результатов"""
+    print("\n" + "=" * 60)
+    print("СВОДКА РЕЗУЛЬТАТОВ")
+    print("=" * 60)
+
+    print(f"Приветствие: {result['greeting']}")
+
+    if result['cards']:
+        print(f"\n💳 Статистика по картам ({len(result['cards'])}):")
+        for card in result['cards']:
+            print(f"  Карта *{card['last_digits']}:")
+            print(f"    Всего операций: {card['total_spent']} руб.")
+            print(f"    Кэшбэк: {card['cashback']} руб.")
+
+    if result['top_transactions']:
+        print(f"\n📊 Топ-5 транзакций:")
+        for i, trans in enumerate(result['top_transactions'], 1):
+            sign = "" if trans['amount'] >= 0 else "-"
+            print(f"  {i}. {trans['date']}: {sign}{abs(trans['amount']):.2f} руб.")
+            print(f"     Категория: {trans['category']}")
+            if trans['description']:
+                print(f"     Описание: {trans['description']}")
+
+    if result['currency_rates']:
+        print(f"\n💰 Курсы валют:")
+        for rate in result['currency_rates']:
+            print(f"  1 {rate['currency']} = {rate['rate']} руб.")
+
+    if result['stock_prices']:
+        print(f"\n📈 Цены акций:")
+        for stock in result['stock_prices']:
+            print(f"  {stock['stock']}: ${stock['price']}")
+
+    print("=" * 60)
+
+
+def main():
+    # Проверяем аргументы командной строки
+    if len(sys.argv) > 1 and sys.argv[1] in ['--help', '-h']:
+        print("Использование:")
+        print("  python main.py [дата]")
+        print("\nПримеры:")
+        print("  python main.py")
+        print("  python main.py \"2021-12-31 23:59:59\"")
+        print("  python main.py \"31.12.2021 23:59:59\"")
+        print("\nФорматы дат:")
+        print("  YYYY-MM-DD HH:MM:SS")
+        print("  DD-MM-YYYY HH:MM:SS")
+        print("  YYYY.MM.DD HH:MM:SS")
+        print("  DD.MM.YYYY HH:MM:SS")
+        return
+
+    # Определяем дату
+    if len(sys.argv) > 1:
+        date_str = sys.argv[1]
+    else:
+        date_str = "2021-12-31 23:59:59"
+
+    print("=" * 60)
+    print("АНАЛИЗ ТРАНЗАКЦИЙ И ФИНАНСОВЫХ ДАННЫХ")
+    print("=" * 60)
+    print(f"Используемая дата: {date_str}")
+
+    result = get_main_data(date_str)
+
+    # Выводим JSON
+    print("\n" + "=" * 60)
+    print("JSON ОТВЕТ")
+    print("=" * 60)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+    # Выводим красивую сводку
+    print_summary(result)
+
+    # Информация о проекте
+    print("\n" + "=" * 60)
+    print("ИНФОРМАЦИЯ О ПРОЕКТЕ")
+    print("=" * 60)
+    print("Поддерживаемые форматы дат:")
+    print("  • YYYY-MM-DD HH:MM:SS  (2021-12-31 23:59:59)")
+    print("  • DD-MM-YYYY HH:MM:SS  (31-12-2021 23:59:59)")
+    print("  • YYYY.MM.DD HH:MM:SS  (2021.12.31 23:59:59)")
+    print("  • DD.MM.YYYY HH:MM:SS  (31.12.2021 23:59:59)")
+    print("\nИспользование:")
+    print("  python main.py [дата]")
+    print("  python main.py --help  # для справки")
+
+
+if __name__ == "__main__":
+    main()
