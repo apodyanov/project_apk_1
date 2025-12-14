@@ -92,3 +92,5 @@ def format_date_for_display(date_obj) -> str:
         return str(date_obj)
 
     return parsed_date.strftime("%d.%m.%Y")
+
+

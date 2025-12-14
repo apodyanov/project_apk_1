@@ -1,265 +1,212 @@
+from functools import reduce
+from operator import itemgetter
+from typing import Dict, Any, Callable
+
 import pandas as pd
-from datetime import datetime
-import requests
-from typing import List, Dict
-import os
-from dotenv import load_dotenv
-
-from src.utils import load_user_settings, format_date_for_display
-
-load_dotenv()
 
 
-class DataService:
-    def __init__(self):
-        self.excel_path = "data/operations.xlsx"
-        self.settings = load_user_settings()
+# ========== ФУНКЦИИ ФУНКЦИОНАЛЬНОГО ПРОГРАММИРОВАНИЯ ==========
 
-    def read_excel_data(self) -> pd.DataFrame:
-        """Читает данные из Excel файла"""
-        try:
-            df = pd.read_excel(self.excel_path)
+def compose(*functions: Callable) -> Callable:
+    """Композиция функций: compose(f, g)(x) = f(g(x))"""
 
-            # Преобразуем дату операции
-            if 'Дата операции' in df.columns:
-                df['Дата операции'] = pd.to_datetime(
-                    df['Дата операции'],
-                    format='%d.%m.%Y %H:%M:%S',
-                    errors='coerce'
-                )
+    def composed(arg):
+        result = arg
+        for func in reversed(functions):
+            result = func(result)
+        return result
 
-            # Преобразуем числовые колонки
-            if 'Сумма операции' in df.columns:
-                # Заменяем запятые на точки и конвертируем в числа
-                df['Сумма операции'] = pd.to_numeric(
-                    df['Сумма операции'].astype(str).str.replace(',', '.'),
-                    errors='coerce'
-                )
+    return composed
 
-            return df
 
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Файл {self.excel_path} не найден")
-        except Exception as e:
-            raise ValueError(f"Ошибка чтения Excel файла {self.excel_path}: {e}")
+def pipe(*functions: Callable) -> Callable:
+    """Конвейер функций: pipe(f, g)(x) = g(f(x))"""
 
+    def piped(arg):
+        result = arg
+        for func in functions:
+            result = func(result)
+        return result
+
+    return piped
+
+
+def filter_by(predicate: Callable) -> Callable:
+    """Возвращает функцию для фильтрации по предикату"""
+    return lambda data: [item for item in data if predicate(item)]
+
+
+def map_by(func: Callable) -> Callable:
+    """Возвращает функцию для преобразования каждого элемента"""
+    return lambda data: [func(item) for item in data]
+
+
+def group_by(key_func: Callable) -> Callable:
+    """Группирует данные по ключу"""
+    return lambda data: reduce(
+        lambda acc, item: {
+            **acc,
+            key_func(item): [*acc.get(key_func(item), []), item]
+        },
+        data,
+        {}
+    )
+
+
+# ========== СЕРВИСЫ ==========
+
+class TransactionServices:
+    """Сервисы для работы с транзакциями"""
 
     @staticmethod
-    def filter_data_by_month(df: pd.DataFrame, target_date: datetime) -> pd.DataFrame:
-        """Фильтрует данные по месяцу"""
-        if df.empty or 'Дата операции' not in df.columns:
+    def filter_transactions_by_date(data: pd.DataFrame, year: int, month: int) -> pd.DataFrame:
+        """
+        Фильтрует транзакции по году и месяцу.
+        Использует функциональный подход
+        """
+        if data.empty or 'Дата операции' not in data.columns:
             return pd.DataFrame()
 
-        # Начало месяца
-        start_of_month = target_date.replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
+        try:
+            # Убедимся, что дата в правильном формате
+            if not pd.api.types.is_datetime64_any_dtype(data['Дата операции']):
+                data['Дата операции'] = pd.to_datetime(data['Дата операции'], errors='coerce')
+
+            # Фильтрация
+            mask = (data['Дата операции'].dt.year == year) & (data['Дата операции'].dt.month == month)
+            filtered = data[mask].copy()
+
+            print(f"Фильтрация за {month}.{year}: найдено {len(filtered)} транзакций")
+            return filtered
+
+        except Exception as e:
+            print(f"Ошибка фильтрации по дате: {e}")
+            return pd.DataFrame()
+
+    @staticmethod
+    def calculate_cashback_by_category(data: pd.DataFrame, year: int, month: int) -> Dict[str, float]:
+        """
+        Анализирует выгодность категорий для повышенного кешбэка.
+        Использует фактические значения кэшбэка из колонки 'Кэшбэк'
+        """
+        from typing import Tuple, List
+
+        # Проверяем наличие необходимых колонок
+        required_columns = ['Дата операции', 'Категория', 'Кэшбэк']
+        missing_columns = [col for col in required_columns if col not in data.columns]
+
+        if data.empty or missing_columns:
+            return {}
+
+        try:
+            # Фильтруем транзакции по дате
+            mask = (data['Дата операции'].dt.year == year) & (data['Дата операции'].dt.month == month)
+            filtered_data = data[mask].copy()
+
+            if filtered_data.empty:
+                return {}
+
+            # Фильтруем только операции с положительным кэшбэком
+            positive_cashback = filtered_data[filtered_data['Кэшбэк'] > 0]
+
+            if positive_cashback.empty:
+                return {}
+
+            # Группируем по категориям и суммируем кэшбэк
+            cashback_by_category = {}
+
+            for category in positive_cashback['Категория'].unique():
+                category_data = positive_cashback[positive_cashback['Категория'] == category]
+                total_cashback = category_data['Кэшбэк'].sum()
+                cashback_by_category[str(category)] = round(float(total_cashback), 2)
+
+            # Сортируем по убыванию кэшбэка
+            sorted_items: List[Tuple[str, float]] = sorted(
+                cashback_by_category.items(),
+                key=lambda x: x[1],
+                reverse=True
+            )
+
+            return dict(sorted_items)
+
+        except Exception:
+            return {}
+
+    @staticmethod
+    def get_top_cashback_categories(data: pd.DataFrame, year: int, month: int, top_n: int = 5) -> Dict[str, float]:
+        """
+        Возвращает топ-N категорий по кешбэку
+        """
+        from typing import List, Tuple
+
+        cashback_by_category = TransactionServices.calculate_cashback_by_category(data, year, month)
+
+        if not cashback_by_category:
+            return {}
+
+        # Преобразуем в список кортежей для сортировки
+        items: List[Tuple[str, float]] = list(cashback_by_category.items())
+
+        # Сортируем и берем первые top_n
+        sorted_items = sorted(items, key=lambda x: x[1], reverse=True)
+        top_items = sorted_items[:top_n]
+
+        return dict(top_items)
+
+    @staticmethod
+    def analyze_transaction_patterns(data: pd.DataFrame, year: int, month: int) -> Dict[str, Any]:
+        """
+        Анализ паттернов транзакций за месяц
+        """
+        if data.empty:
+            return {}
+
+        filtered_data = TransactionServices.filter_transactions_by_date(data, year, month)
+
+        if filtered_data.empty:
+            return {}
+
+        # Преобразуем в список словарей
+        transactions = filtered_data.to_dict('records')
+
+        # 1. Общая статистика
+        def calculate_statistics(trans_list):
+            total_expenses = sum(t['Сумма операции'] for t in trans_list if t['Сумма операции'] < 0)
+            total_income = sum(t['Сумма операции'] for t in trans_list if t['Сумма операции'] > 0)
+            avg_transaction = (total_expenses + total_income) / len(trans_list) if trans_list else 0
+
+            return {
+                'total_transactions': len(trans_list),
+                'total_expenses': abs(total_expenses),
+                'total_income': total_income,
+                'avg_transaction': avg_transaction
+            }
+
+        # 2. Самые частые категории
+        def get_top_categories(trans_list, n=3):
+            categories = [t.get('Категория', 'Не указана') for t in trans_list]
+            from collections import Counter
+            return dict(Counter(categories).most_common(n))
+
+        # 3. Дни с наибольшими расходами
+        def get_top_expense_days(trans_list, n=3):
+            expenses_by_day = {}
+            for t in trans_list:
+                if t['Сумма операции'] < 0:
+                    date_key = t['Дата операции'].strftime('%Y-%m-%d')
+                    expenses_by_day[date_key] = expenses_by_day.get(date_key, 0) + abs(t['Сумма операции'])
+
+            sorted_days = sorted(expenses_by_day.items(), key=itemgetter(1), reverse=True)
+            return dict(sorted_days[:n])
+
+        # Композиция анализа
+        analysis_pipeline = pipe(
+            lambda x: {
+                'statistics': calculate_statistics(x),
+                'top_categories': get_top_categories(x, 3),
+                'top_expense_days': get_top_expense_days(x, 3),
+                'cashback_by_category': TransactionServices.calculate_cashback_by_category(filtered_data, year, month)
+            }
         )
 
-        # Фильтрация
-        mask = (df['Дата операции'] >= pd.Timestamp(start_of_month)) & \
-               (df['Дата операции'] <= pd.Timestamp(target_date))
-
-        return df.loc[mask].copy()
-
-
-    @staticmethod
-    def calculate_card_statistics(df: pd.DataFrame) -> List[Dict]:
-        """Рассчитывает статистику по картам"""
-        if df.empty or 'Номер карты' not in df.columns or 'Сумма операции' not in df.columns:
-            return []
-
-        stats = []
-
-        for card_mask in df['Номер карты'].dropna().unique():
-            card_data = df[df['Номер карты'] == card_mask]
-
-            # Сумма операций (отрицательные - это расходы)
-            total_spent = card_data['Сумма операции'].sum()
-
-            # Для кэшбэка берем только расходы (отрицательные суммы)
-            # ИЛИ абсолютное значение расходов
-            expenses = card_data[card_data['Сумма операции'] < 0]['Сумма операции'].sum()
-            cashback_amount = abs(expenses) / 100  # 1 рубль на каждые 100 рублей расходов
-
-            # Извлекаем последние 4 цифры
-            if isinstance(card_mask, str):
-                digits = card_mask.replace('*', '')
-                last_digits = digits[-4:] if len(digits) >= 4 else digits
-            else:
-                last_digits = str(card_mask)[-4:]
-
-            stats.append({
-                "last_digits": last_digits,
-                "total_spent": round(abs(total_spent), 2),  # Общая сумма операций по модулю
-                "cashback": round(cashback_amount, 2)  # Кэшбэк только от расходов
-            })
-
-        return stats
-
-
-    @staticmethod
-    def get_top_transactions(df: pd.DataFrame, n: int = 5) -> List[Dict]:
-        """Возвращает топ-N транзакций по абсолютной сумме"""
-        if df.empty or 'Сумма операции' not in df.columns:
-            return []
-
-        # Создаем копию с абсолютными значениями
-        df_sorted = df.copy()
-        df_sorted['abs_amount'] = df_sorted['Сумма операции'].abs()
-
-        # Берем топ-N
-        top_df = df_sorted.nlargest(n, 'abs_amount')
-
-        transactions = []
-        for _, row in top_df.iterrows():
-            transactions.append({
-                "date": format_date_for_display(row.get('Дата операции', '')),
-                "amount": round(row['Сумма операции'], 2),
-                "category": row.get('Категория', 'Не указана'),
-                "description": row.get('Описание', '')
-            })
-
-        return transactions
-
-
-    def get_currency_rates(self) -> List[Dict]:
-        """Получает курсы валют из внешнего API"""
-        currencies = self.settings.get('user_currencies', ['USD', 'EUR'])
-        rates = []
-
-        api_key = os.getenv("CURRENCY_API_KEY")
-        if not api_key:
-            raise ValueError("CURRENCY_API_KEY не найден в .env файле")
-
-        for currency in currencies:
-            try:
-                url = f"https://api.apilayer.com/exchangerates_data/latest?base={currency}&symbols=RUB"
-                headers = {"apikey": api_key}
-
-                response = requests.get(url, headers=headers, timeout=10)
-                data = response.json()
-
-                if data.get("success"):
-                    rub_rate = data.get("rates", {}).get("RUB", 0.0)
-                    rates.append({
-                        "currency": currency,
-                        "rate": round(rub_rate, 2)
-                    })
-                else:
-                    rates.append({
-                        "currency": currency,
-                        "rate": 0.0
-                    })
-
-            except Exception as e:
-                print(f"Ошибка получения курса для {currency}: {e}")
-                rates.append({
-                    "currency": currency,
-                    "rate": 0.0
-                })
-
-        return rates
-
-
-    def get_stock_prices(self) -> List[Dict]:
-        """Получает цены акций из внешнего API"""
-        stocks = self.settings.get('user_stocks', [])
-        prices = []
-
-        api_key = os.getenv('STOCK_API_KEY')
-
-        for stock in stocks:
-            try:
-                if api_key:
-                    # Alpha Vantage
-                    url = "https://www.alphavantage.co/query"
-                    params = {
-                        "function": "GLOBAL_QUOTE",
-                        "symbol": stock,
-                        "apikey": api_key
-                    }
-
-                    response = requests.get(url, params=params, timeout=10)
-                    response.raise_for_status()  # Проверяем HTTP ошибки
-
-                    data = response.json()
-                    quote = data.get("Global Quote", {})
-                    price_str = quote.get("05. price", "0.0")
-
-                    if price_str == "0.0" and "Note" in data:
-                        # Превышен лимит API
-                        raise requests.exceptions.HTTPError("API limit exceeded")
-
-                    price = round(float(price_str), 2)
-
-                else:
-                    # Yahoo Finance
-                    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{stock}"
-                    headers = {"User-Agent": "Mozilla/5.0"}
-
-                    response = requests.get(url, headers=headers, timeout=5)
-                    response.raise_for_status()
-
-                    data = response.json()
-
-                    # Проверяем структуру ответа
-                    if "chart" not in data or "result" not in data["chart"]:
-                        raise ValueError("Invalid response structure from Yahoo Finance")
-
-                    price = round(data["chart"]["result"][0]["meta"]["regularMarketPrice"], 2)
-
-                prices.append({
-                    "stock": stock,
-                    "price": price
-                })
-
-            except requests.exceptions.Timeout:
-                print(f"⚠️ Таймаут при получении цены акции {stock}")
-                prices.append({
-                    "stock": stock,
-                    "price": self._get_mock_stock_price(stock)
-                })
-
-            except requests.exceptions.ConnectionError:
-                print(f"⚠️ Ошибка соединения для акции {stock}")
-                prices.append({
-                    "stock": stock,
-                    "price": self._get_mock_stock_price(stock)
-                })
-
-            except requests.exceptions.HTTPError as e:
-                print(f"⚠️ HTTP ошибка для акции {stock}: {e}")
-                prices.append({
-                    "stock": stock,
-                    "price": self._get_mock_stock_price(stock)
-                })
-
-            except (KeyError, ValueError, IndexError) as e:
-                print(f"⚠️ Ошибка данных для акции {stock}: {e}")
-                prices.append({
-                    "stock": stock,
-                    "price": self._get_mock_stock_price(stock)
-                })
-
-            except Exception as e:
-                # Для действительно неожиданных ошибок
-                print(f"⚠️ Неожиданная ошибка для акции {stock}: {e}")
-                prices.append({
-                    "stock": stock,
-                    "price": self._get_mock_stock_price(stock)
-                })
-
-        return prices
-
-
-    @staticmethod
-    def _get_mock_stock_price(stock: str) -> float:
-        """Мок-данные для акций"""
-        mock_prices = {
-            "AAPL": 150.12,
-            "AMZN": 3173.18,
-            "GOOGL": 2742.39,
-            "MSFT": 296.71,
-            "TSLA": 1007.08,
-        }
-        return round(mock_prices.get(stock, 0.0), 2)
+        return analysis_pipeline(transactions)

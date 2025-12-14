@@ -1,5 +1,6 @@
+
 import sys
-from src.views import get_main_data
+from src.views import get_main_data, DataService
 import json
 
 
@@ -40,6 +41,69 @@ def print_summary(result: dict):
     print("=" * 60)
 
 
+def test_cashback_analysis():
+    """Тестирование анализа кэшбэка с реальными данными"""
+    print("=" * 60)
+    print("АНАЛИЗ ВЫГОДНОСТИ КАТЕГОРИЙ ПОВЫШЕННОГО КЭШБЭКА")
+    print("=" * 60)
+
+    service = DataService()
+
+    # Анализ за конкретный месяц
+    year = 2021
+    month = 12
+
+    print(f"\n📅 Анализ за {month:02d}.{year}:")
+    print("-" * 40)
+
+    result = service.get_cashback_analysis(year, month)
+
+    if result:
+        print("💰 Фактический кэшбэк по категориям:")
+        print("-" * 40)
+
+        total_cashback = sum(result.values())
+
+        for category, cashback in result.items():
+            percentage = (cashback / total_cashback * 100) if total_cashback > 0 else 0
+            print(f"  {category}: {cashback:.2f} руб. ({percentage:.1f}%)")
+
+        print("-" * 40)
+        print(f"  Всего кэшбэка за месяц: {total_cashback:.2f} руб.")
+        print(f"  Категорий с кэшбэком: {len(result)}")
+
+        # Топ категорий для повышенного кэшбэка
+        print(f"\n🎯 Рекомендуемые категории для повышенного кэшбэка:")
+
+        top_categories = dict(list(result.items())[:3])
+        for i, (category, cashback) in enumerate(top_categories.items(), 1):
+            print(f"  {i}. {category} - кэшбэк: {cashback:.2f} руб.")
+
+        # JSON ответ в соответствии с заданием
+        print(f"\n" + "=" * 60)
+        print("JSON ОТВЕТ")
+        print("=" * 60)
+
+        # Форматируем JSON как в задании (без копеек)
+        json_response = {category: int(cashback) for category, cashback in result.items()}
+
+        # Красивый вывод JSON
+        import json
+        json_output = json.dumps(json_response, ensure_ascii=False, indent=2)
+        print(json_output)
+
+    else:
+        print("⚠️ Нет данных о кэшбэке за указанный период")
+
+        # Пустой JSON ответ
+        print(f"\n" + "=" * 60)
+        print("JSON ОТВЕТ")
+        print("=" * 60)
+        print("{}")
+
+    print("=" * 60)
+
+
 def main():
     # Проверяем аргументы командной строки
     if len(sys.argv) > 1 and sys.argv[1] in ['--help', '-h']:
@@ -60,7 +124,7 @@ def main():
     if len(sys.argv) > 1:
         date_str = sys.argv[1]
     else:
-        date_str = "2021-12-31 23:59:59"
+        date_str = "2021-09-30 23:59:59"
 
     print("=" * 60)
     print("АНАЛИЗ ТРАНЗАКЦИЙ И ФИНАНСОВЫХ ДАННЫХ")
@@ -78,6 +142,9 @@ def main():
     # Выводим красивую сводку
     print_summary(result)
 
+    test_cashback_analysis()
+
+
     # Информация о проекте
     print("\n" + "=" * 60)
     print("ИНФОРМАЦИЯ О ПРОЕКТЕ")
@@ -90,6 +157,8 @@ def main():
     print("\nИспользование:")
     print("  python main.py [дата]")
     print("  python main.py --help  # для справки")
+
+
 
 
 if __name__ == "__main__":
