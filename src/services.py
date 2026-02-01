@@ -1,9 +1,8 @@
 from functools import reduce
 from operator import itemgetter
-from typing import Dict, Any, Callable
+from typing import Any, Callable, Dict
 
 import pandas as pd
-
 
 # ========== ФУНКЦИИ ФУНКЦИОНАЛЬНОГО ПРОГРАММИРОВАНИЯ ==========
 
@@ -89,7 +88,7 @@ class TransactionServices:
         Анализирует выгодность категорий для повышенного кешбэка.
         Использует фактические значения кэшбэка из колонки 'Кэшбэк'
         """
-        from typing import Tuple, List
+        from typing import List, Tuple
 
         # Проверяем наличие необходимых колонок
         required_columns = ['Дата операции', 'Категория', 'Кэшбэк']

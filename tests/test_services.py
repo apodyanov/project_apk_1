@@ -1,10 +1,10 @@
 import warnings
 
-import pytest
-import pandas as pd
 import numpy as np
-from src.services import compose, pipe, filter_by, map_by, group_by, TransactionServices
+import pandas as pd
+import pytest
 
+from src.services import TransactionServices, compose, filter_by, group_by, map_by, pipe
 
 # ========== ФИКСТУРЫ ==========
 

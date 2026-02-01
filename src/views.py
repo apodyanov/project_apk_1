@@ -1,12 +1,13 @@
-import pandas as pd
-from datetime import datetime
-import requests
-from typing import List, Dict, Any
 import os
+from datetime import datetime
+from typing import Any, Dict, List
+
+import pandas as pd
+import requests
 from dotenv import load_dotenv
 
 from src.services import TransactionServices
-from src.utils import load_user_settings, format_date_for_display
+from src.utils import format_date_for_display, load_user_settings
 
 load_dotenv()
 
@@ -311,7 +312,7 @@ def get_main_data(datetime_str: str) -> Dict:
     Returns:
         dict: JSON структура с данными
     """
-    from .utils import parse_datetime, get_greeting_by_time
+    from .utils import get_greeting_by_time, parse_datetime
 
     try:
         target_date = parse_datetime(datetime_str)

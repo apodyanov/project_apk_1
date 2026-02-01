@@ -1,7 +1,8 @@
 import json
-import pandas as pd
 from datetime import datetime
-from typing import Dict, Any
+from typing import Any, Dict
+
+import pandas as pd
 
 
 def load_user_settings(filepath: str = "user_settings.json") -> Dict[str, Any]:

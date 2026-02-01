@@ -1,20 +1,14 @@
 # test_views.py
-import pytest
-import pandas as pd
-import numpy as np
-from datetime import datetime
-import tempfile
 import os
+import tempfile
+from datetime import datetime
 from unittest.mock import Mock, patch
 
+import numpy as np
+import pandas as pd
+import pytest
 
-from src.views import (
-    DataService,
-    get_main_data,
-    get_data_for_web,
-    get_cashback_analysis
-)
-
+from src.views import DataService, get_cashback_analysis, get_data_for_web, get_main_data
 
 # ========== ФИКСТУРЫ ==========
 

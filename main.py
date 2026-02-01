@@ -1,7 +1,8 @@
 
-import sys
-from src.views import get_main_data, DataService
 import json
+import sys
+
+from src.views import DataService, get_main_data
 
 
 def print_summary(result: dict):
@@ -106,7 +107,7 @@ def test_cashback_analysis():
 
 def run_reports():
     """Запуск системы отчетов"""
-    from src.reports import spending_by_category, print_report_summary
+    from src.reports import print_report_summary, spending_by_category
 
     print("=" * 60)
     print("СИСТЕМА ОТЧЕТОВ ПО ТРАНЗАКЦИЯМ")

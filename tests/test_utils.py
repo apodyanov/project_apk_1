@@ -1,17 +1,13 @@
-import pytest
 import json
-import pandas as pd
-import tempfile
 import os
+import tempfile
 from datetime import datetime, timedelta
 from unittest.mock import patch
-from src.utils import (
-    load_user_settings,
-    parse_datetime,
-    get_greeting_by_time,
-    format_date_for_display
-)
 
+import pandas as pd
+import pytest
+
+from src.utils import format_date_for_display, get_greeting_by_time, load_user_settings, parse_datetime
 
 # ========== ФИКСТУРЫ ==========
 
