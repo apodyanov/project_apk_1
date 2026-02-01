@@ -104,6 +104,97 @@ def test_cashback_analysis():
     print("=" * 60)
 
 
+def run_reports():
+    """Запуск системы отчетов"""
+    from src.reports import spending_by_category, print_report_summary
+
+    print("=" * 60)
+    print("СИСТЕМА ОТЧЕТОВ ПО ТРАНЗАКЦИЯМ")
+    print("=" * 60)
+
+    # Загружаем данные
+    service = DataService()
+    df = service.read_excel_data()
+
+    if df.empty:
+        print("❌ Не удалось загрузить данные")
+        return
+
+    print(f"✅ Загружено {len(df)} транзакций")
+
+    # Пример анализа категории 1
+    category = "Супермаркеты"
+    date = "2021-12-31"
+    print(f"\n📊 Анализ трат по категории: '{category}' (дата: {date})")
+    print("-" * 50)
+
+    result = spending_by_category(df, category, date)
+
+    if result.get('status') == 'success':
+        # Выводим сводку
+        print_report_summary(result)
+    else:
+        print(f"\n❌ Ошибка: {result.get('message', 'Неизвестная ошибка')}")
+
+    # Пример анализа категории 2
+    print(f"\n{'=' * 60}")
+    category = "Транспорт"
+    date = "2021-12-31"
+    print(f"📊 Анализ трат по категории: '{category}' (дата: {date})")
+    print('=' * 60)
+
+    result = spending_by_category(df, category, date)
+
+    if result.get('status') == 'success':
+        # Выводим сводку
+        print_report_summary(result)
+
+        # Дополнительная информация
+        summary = result.get('summary', {})
+        if summary:
+            print(f"\n📋 Дополнительная информация:")
+            print(f"   Дата анализа: {result.get('analysis_date')}")
+            print(
+                f"   Период анализа: {result.get('analysis_period', {}).get('start')} - {result.get('analysis_period', {}).get('end')}")
+            print(f"   Отчет сгенерирован: {result.get('report_generated')}")
+    else:
+        print(f"\n❌ Ошибка: {result.get('message', 'Неизвестная ошибка')}")
+
+    # Пример анализа категории 3 (текущая дата)
+    print(f"\n{'=' * 60}")
+    category = "Рестораны"
+    print(f"📊 Анализ трат по категории: '{category}' (текущая дата)")
+    print('=' * 60)
+
+    result = spending_by_category(df, category)  # Без даты - используется текущая дата
+
+    if result.get('status') == 'success':
+        # Выводим сводку
+        print_report_summary(result)
+    else:
+        print(f"\n❌ Ошибка: {result.get('message', 'Неизвестная ошибка')}")
+
+    # Пример с несуществующей категорией
+    print(f"\n{'=' * 60}")
+    category = "Кино"
+    print(f"📊 Анализ трат по категории: '{category}' (дата: {date})")
+    print('=' * 60)
+
+    result = spending_by_category(df, category, date)
+
+    if result.get('status') == 'success':
+        if result.get('monthly_data'):
+            print_report_summary(result)
+        else:
+            print(f"\nℹ️ {result.get('message', 'Нет данных')}")
+    else:
+        print(f"\n❌ Ошибка: {result.get('message', 'Неизвестная ошибка')}")
+
+    print("\n" + "=" * 60)
+    print("✅ Анализ завершен")
+    print("=" * 60)
+
+
 def main():
     # Проверяем аргументы командной строки
     if len(sys.argv) > 1 and sys.argv[1] in ['--help', '-h']:
@@ -143,6 +234,8 @@ def main():
     print_summary(result)
 
     test_cashback_analysis()
+
+    run_reports()
 
 
     # Информация о проекте

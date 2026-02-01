@@ -362,7 +362,7 @@ def get_main_data(datetime_str: str) -> Dict:
         }
 
 
-# Функция для веб-интерфейса (если будет)
+# Функция для веб-интерфейса
 def get_data_for_web(target_date: datetime = None) -> Dict:
     """Альтернативная функция для веб-интерфейса"""
     if target_date is None:
