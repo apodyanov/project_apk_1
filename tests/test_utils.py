@@ -11,13 +11,11 @@ from src.utils import format_date_for_display, get_greeting_by_time, load_user_s
 
 # ========== ФИКСТУРЫ ==========
 
+
 @pytest.fixture
 def valid_settings_json():
     """Валидные настройки JSON"""
-    return {
-        "user_currencies": ["USD", "EUR", "GBP"],
-        "user_stocks": ["AAPL", "MSFT", "GOOGL"]
-    }
+    return {"user_currencies": ["USD", "EUR", "GBP"], "user_stocks": ["AAPL", "MSFT", "GOOGL"]}
 
 
 @pytest.fixture
@@ -68,12 +66,13 @@ def sample_date_objects():
 
 # ========== ТЕСТЫ load_user_settings ==========
 
+
 class TestLoadUserSettings:
     """Тесты для функции load_user_settings"""
 
     def test_load_valid_settings(self, valid_settings_json):
         """Тест загрузки валидных настроек"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(valid_settings_json, f)
             temp_file = f.name
 
@@ -90,7 +89,7 @@ class TestLoadUserSettings:
 
     def test_load_partial_settings(self, partial_settings_json):
         """Тест загрузки настроек с отсутствующими полями"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(partial_settings_json, f)
             temp_file = f.name
 
@@ -118,7 +117,7 @@ class TestLoadUserSettings:
 
     def test_invalid_json_format(self):
         """Тест с невалидным JSON"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("{invalid json")
             temp_file = f.name
 
@@ -130,7 +129,7 @@ class TestLoadUserSettings:
 
     def test_not_dict_json(self, invalid_settings_json):
         """Тест когда JSON не является словарем"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(invalid_settings_json, f)
             temp_file = f.name
 
@@ -142,7 +141,7 @@ class TestLoadUserSettings:
 
     def test_empty_json_file(self):
         """Тест с пустым JSON файлом"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("{}")
             temp_file = f.name
 
@@ -161,7 +160,7 @@ class TestLoadUserSettings:
     def test_default_filepath(self):
         """Тест с дефолтным путем к файлу"""
         # Создаем временный файл с именем по умолчанию
-        with open("user_settings.json", 'w', encoding='utf-8') as f:
+        with open("user_settings.json", "w", encoding="utf-8") as f:
             json.dump({"user_currencies": ["RUB"]}, f)
 
         try:
@@ -177,9 +176,9 @@ class TestLoadUserSettings:
     def test_encoding_error_handling(self):
         """Тест обработки ошибок кодировки"""
         # Создаем файл с неправильной кодировкой
-        with tempfile.NamedTemporaryFile(mode='wb', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".json", delete=False) as f:
             # Пишем не UTF-8 данные
-            f.write(b'\xff\xfe')  # BOM для UTF-16
+            f.write(b"\xff\xfe")  # BOM для UTF-16
             temp_file = f.name
 
         try:
@@ -193,13 +192,10 @@ class TestLoadUserSettings:
         nested_settings = {
             "user_currencies": ["USD"],
             "user_stocks": ["AAPL"],
-            "other_settings": {
-                "theme": "dark",
-                "language": "ru"
-            }
+            "other_settings": {"theme": "dark", "language": "ru"},
         }
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(nested_settings, f)
             temp_file = f.name
 
@@ -216,6 +212,7 @@ class TestLoadUserSettings:
 
 
 # ========== ТЕСТЫ parse_datetime ==========
+
 
 class TestParseDatetime:
     """Тесты для функции parse_datetime"""
@@ -299,6 +296,7 @@ class TestParseDatetime:
 
 
 # ========== ТЕСТЫ get_greeting_by_time ==========
+
 
 class TestGetGreetingByTime:
     """Тесты для функции get_greeting_by_time"""
@@ -384,6 +382,7 @@ class TestGetGreetingByTime:
 
 # ========== ТЕСТЫ format_date_for_display ==========
 
+
 class TestFormatDateForDisplay:
     """Тесты для функции format_date_for_display"""
 
@@ -394,7 +393,7 @@ class TestFormatDateForDisplay:
 
         assert result == dt.strftime("%d.%m.%Y")
         assert len(result) == 10  # DD.MM.YYYY
-        assert result.count('.') == 2
+        assert result.count(".") == 2
 
     def test_format_pandas_timestamp(self, sample_date_objects):
         """Тест форматирования pandas Timestamp"""
@@ -443,7 +442,7 @@ class TestFormatDateForDisplay:
         # pandas может распарсить как YYYYMMDD
         # noinspection PyBroadException
         try:
-            parsed = pd.to_datetime(str(sample_date_objects["integer"]), format='%Y%m%d', errors='coerce')
+            parsed = pd.to_datetime(str(sample_date_objects["integer"]), format="%Y%m%d", errors="coerce")
             if not pd.isna(parsed):
                 expected = parsed.strftime("%d.%m.%Y")
                 assert result == expected
@@ -485,6 +484,7 @@ class TestFormatDateForDisplay:
 
 # ========== ИНТЕГРАЦИОННЫЕ ТЕСТЫ ==========
 
+
 class TestIntegration:
     """Интеграционные тесты функций utils"""
 
@@ -505,7 +505,7 @@ class TestIntegration:
 
     def test_load_settings_and_use(self, valid_settings_json):
         """Тест загрузки настроек и их использования"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(valid_settings_json, f)
             temp_file = f.name
 
@@ -544,12 +544,13 @@ class TestIntegration:
 
 # ========== ТЕСТЫ ГРАНИЧНЫХ СЛУЧАЕВ ==========
 
+
 class TestEdgeCases:
     """Тесты граничных случаев"""
 
     def test_corrupted_json_file(self):
         """Тест с битым JSON файлом"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write('{"incomplete": ')  # Незавершенный JSON
             temp_file = f.name
 
@@ -561,8 +562,9 @@ class TestEdgeCases:
 
     def test_json_with_comments(self):
         """Тест JSON с комментариями (не стандарт)"""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-            f.write('''
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            f.write(
+                """
             {
                 // Комментарий
                 "user_currencies": ["USD"],
@@ -570,7 +572,8 @@ class TestEdgeCases:
                    комментарий */
                 "user_stocks": ["AAPL"]
             }
-            ''')
+            """
+            )
             temp_file = f.name
 
         try:
@@ -609,12 +612,9 @@ class TestEdgeCases:
 
     def test_settings_with_extra_spaces(self):
         """Тест настроек с лишними пробелами"""
-        settings_with_spaces = {
-            "user_currencies": [" USD ", " EUR "],
-            "user_stocks": [" AAPL ", " GOOGL "]
-        }
+        settings_with_spaces = {"user_currencies": [" USD ", " EUR "], "user_stocks": [" AAPL ", " GOOGL "]}
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(settings_with_spaces, f)
             temp_file = f.name
 
@@ -625,5 +625,3 @@ class TestEdgeCases:
             assert " AAPL " in result["user_stocks"]
         finally:
             os.unlink(temp_file)
-
-
